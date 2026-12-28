@@ -1,5 +1,9 @@
-# ESP-IDF defaults for Classic ESP32 DevKit (CP2102 / CH340 USB-UART bridge)
+# ESP-IDF defaults for Classic ESP32 DevKit (CP2102 / CH340 / CH9102 USB-UART bridge)
 CONFIG_IDF_TARGET="esp32"
+
+# Standard 4MB flash (matches ESP32 DevKit modules)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
 
 # Disable UART0 console output so logs never corrupt the SLIP mux stream
 CONFIG_ESP_CONSOLE_NONE=y

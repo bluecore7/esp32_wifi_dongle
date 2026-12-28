@@ -172,7 +172,7 @@ void app_main(void)
 
 	if (wifi_bridge_init(s_wifi_mac) == ESP_OK) {
 		s_caps |= ESP32_CAP_WIFI;
-#if defined(CONFIG_ESP_WIFI_WPA3_SAE)
+#if defined(CONFIG_ESP_WIFI_WPA3_SAE) || defined(CONFIG_ESP_WIFI_ENABLE_WPA3_SAE)
 		s_caps |= ESP32_CAP_WPA3_SAE;
 #endif
 	}

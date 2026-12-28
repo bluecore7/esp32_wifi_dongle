@@ -290,7 +290,7 @@ uint8_t wifi_bridge_connect(const struct esp32_wifi_connect_req *req)
 	wcfg.sta.channel = req->channel;
 	wcfg.sta.pmf_cfg.capable = true;
 	wcfg.sta.pmf_cfg.required = false;
-#if defined(CONFIG_ESP_WIFI_WPA3_SAE)
+#if defined(CONFIG_ESP_WIFI_WPA3_SAE) || defined(CONFIG_ESP_WIFI_ENABLE_WPA3_SAE)
 	wcfg.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
 #endif
 

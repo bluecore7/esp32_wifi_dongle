@@ -18,6 +18,8 @@ daemon/*.o
 firmware/build/
 firmware/sdkconfig
 firmware/sdkconfig.old
+firmware/sdkconfig.*
+!firmware/sdkconfig.defaults
 firmware/.pio/
 firmware/managed_components/
 

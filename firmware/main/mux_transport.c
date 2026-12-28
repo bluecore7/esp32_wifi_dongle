@@ -100,7 +100,8 @@ esp_err_t mux_transport_init(int baudrate, mux_rx_cb_t rx_cb)
 	if (err != ESP_OK)
 		return err;
 
-	err = uart_set_pin(MUX_UART_NUM, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE,
+	/* Explicitly bind UART0 TX=GPIO1, RX=GPIO3 (needed when CONFIG_ESP_CONSOLE_NONE=y) */
+	err = uart_set_pin(MUX_UART_NUM, 1, 3,
 			   UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 	if (err != ESP_OK)
 		return err;
