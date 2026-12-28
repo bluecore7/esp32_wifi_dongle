@@ -1,0 +1,32 @@
+# Kernel driver build artifacts
+driver/*.o
+driver/*.ko
+driver/*.mod
+driver/*.mod.c
+driver/*.mod.o
+driver/*.cmd
+driver/.*.cmd
+driver/Module.symvers
+driver/modules.order
+driver/.tmp_versions/
+
+# Daemon build artifacts
+daemon/esp32-attach
+daemon/*.o
+
+# ESP-IDF / PlatformIO firmware build artifacts
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/.pio/
+firmware/managed_components/
+
+# Test binaries and caches
+tests/test_proto
+__pycache__/
+*.pyc
+
+# Editor / OS clutter
+.vscode/
+.DS_Store
+Thumbs.db

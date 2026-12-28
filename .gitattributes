@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.service text eol=lf
+*.rules text eol=lf
+Makefile text eol=lf
+dkms.conf text eol=lf
