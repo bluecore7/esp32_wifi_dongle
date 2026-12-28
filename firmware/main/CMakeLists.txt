@@ -1,0 +1,19 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "mux_transport.c"
+        "wifi_bridge.c"
+        "bt_vhci_bridge.c"
+    INCLUDE_DIRS
+        "."
+        "../../proto"
+    REQUIRES
+        driver
+        esp_wifi
+        esp_event
+        nvs_flash
+        bt
+        esp_timer
+        esp_system
+        esp_hw_support
+)
