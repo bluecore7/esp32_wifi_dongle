@@ -538,6 +538,9 @@ static int esp32_cfg_get_tx_power(struct wiphy *wiphy,
 #if ESP32_CFG_HAS_RADIO_IDX
 				  int radio_idx,
 #endif
+#if ESP32_CFG_TXPWR_HAS_LINK_ID
+				  unsigned int link_id,
+#endif
 				  int *dbm)
 {
 	struct esp32_wifi *wifi = *(struct esp32_wifi **)wiphy_priv(wiphy);

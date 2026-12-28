@@ -74,6 +74,13 @@ static inline void esp32_eth_hw_addr_set(struct net_device *dev, const u8 *addr)
 	do { (void)tty_unregister_ldisc((ldisc)->num); } while (0)
 #endif
 
+/* cfg80211_ops->get_tx_power gained link_id in Linux 6.14 */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 14, 0)
+#define ESP32_CFG_TXPWR_HAS_LINK_ID 1
+#else
+#define ESP32_CFG_TXPWR_HAS_LINK_ID 0
+#endif
+
 /* cfg80211_ops gained radio_idx in Linux 6.17 */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0)
 #define ESP32_CFG_HAS_RADIO_IDX 1

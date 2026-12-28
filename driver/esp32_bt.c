@@ -153,7 +153,9 @@ int esp32_bt_create(struct esp32_dev *edev)
 	atomic_set(&bt->opened, 0);
 
 	hdev->bus = HCI_UART;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 10, 0) && defined(HCI_PRIMARY)
 	hdev->dev_type = HCI_PRIMARY;
+#endif
 	hdev->manufacturer = ESP32_BT_MANUFACTURER;
 	hci_set_drvdata(hdev, bt);
 
