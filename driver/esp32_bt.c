@@ -25,7 +25,10 @@ static int esp32_bt_open(struct hci_dev *hdev)
 		return -ENODEV;
 
 	atomic_set(&bt->opened, 1);
-	(void)esp32_ctrl_notify(bt->edev, ESP32_CTRL_CMD_BT_RESET, NULL, 0);
+	/* BlueZ sends HCI_OP_RESET itself during hci_dev_open; injecting an
+	 * extra BT_RESET here races with BlueZ and causes "unexpected event
+	 * for opcode 0x0c03".
+	 */
 	return 0;
 }
 
