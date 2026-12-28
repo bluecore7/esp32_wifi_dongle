@@ -13,6 +13,7 @@
 
 static bool     s_wifi_started = false;
 static bool     s_connected = false;
+static bool     s_suppress_disconn = false;
 static uint8_t  s_bssid[ESP32_ETH_ALEN];
 static uint8_t  s_ssid[ESP32_MAX_SSID_LEN];
 static uint8_t  s_ssid_len = 0;
@@ -136,11 +137,18 @@ static void wifi_event_handler(void *arg, esp_event_base_t base,
 		struct esp32_wifi_disconn_evt ev;
 
 		s_connected = false;
+		memset(s_bssid, 0, sizeof(s_bssid));
+		(void)esp_wifi_internal_reg_rxcb(WIFI_IF_STA, NULL);
+
+		/* Ignore self-triggered disconnect emitted while switching APs */
+		if (s_suppress_disconn) {
+			s_suppress_disconn = false;
+			break;
+		}
+
 		memset(&ev, 0, sizeof(ev));
 		memcpy(ev.bssid, e->bssid, ESP32_ETH_ALEN);
 		esp32_put_le16((emux_u8 *)&ev.reason, (uint16_t)e->reason);
-		memset(s_bssid, 0, sizeof(s_bssid));
-		(void)esp_wifi_internal_reg_rxcb(WIFI_IF_STA, NULL);
 		(void)mux_send_ctrl_evt(ESP32_CTRL_EVT_WIFI_DISCONN,
 					&ev, sizeof(ev));
 		break;
@@ -283,7 +291,10 @@ uint8_t wifi_bridge_connect(const struct esp32_wifi_connect_req *req)
 		return ESP32_STATUS_ENETDOWN;
 
 	(void)esp_wifi_scan_stop();
-	(void)esp_wifi_disconnect();
+	if (s_connected) {
+		s_suppress_disconn = true;
+		(void)esp_wifi_disconnect();
+	}
 
 	memset(&wcfg, 0, sizeof(wcfg));
 	memcpy(wcfg.sta.ssid, req->ssid, req->ssid_len);
