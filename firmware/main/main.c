@@ -167,9 +167,9 @@ void app_main(void)
 		(void)nvs_flash_init();
 	}
 
-	if (mux_transport_init(ESP32_MUX_DEFAULT_BAUD, on_mux_frame) != ESP_OK)
-		return;
-
+	/* Bring up Wi-Fi and BT bridges BEFORE starting UART mux so the very
+	 * first HELLO reply always reports final MACs and capabilities.
+	 */
 	if (wifi_bridge_init(s_wifi_mac) == ESP_OK) {
 		s_caps |= ESP32_CAP_WIFI;
 #if defined(CONFIG_ESP_WIFI_WPA3_SAE) || defined(CONFIG_ESP_WIFI_ENABLE_WPA3_SAE)
@@ -179,4 +179,7 @@ void app_main(void)
 
 	if (bt_vhci_bridge_init(s_bt_mac) == ESP_OK)
 		s_caps |= (ESP32_CAP_BT_CLASSIC | ESP32_CAP_BT_BLE);
+
+	if (mux_transport_init(ESP32_MUX_DEFAULT_BAUD, on_mux_frame) != ESP_OK)
+		return;
 }
