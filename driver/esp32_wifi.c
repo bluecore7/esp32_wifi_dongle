@@ -412,6 +412,11 @@ static int esp32_cfg_connect(struct wiphy *wiphy, struct net_device *dev,
 	if (!sme->ssid || sme->ssid_len == 0 || sme->ssid_len > ESP32_MAX_SSID_LEN)
 		return -EINVAL;
 
+	/* Firmware stops any running scan before connecting; clear host flag so
+	 * subsequent scans never get stuck returning -EBUSY.
+	 */
+	esp32_complete_scan(wifi, true);
+
 	memset(&req, 0, sizeof(req));
 	req.ssid_len = (u8)sme->ssid_len;
 	memcpy(req.ssid, sme->ssid, req.ssid_len);
@@ -450,9 +455,14 @@ static int esp32_cfg_connect(struct wiphy *wiphy, struct net_device *dev,
 	wifi->auth_mode = req.auth_mode;
 	spin_unlock_irqrestore(&wifi->state_lock, irqflags);
 
+	pr_info(ESP32_DRV_NAME ": wifi connect bssid=%pM ch=%u auth=%u psk_type=%u psk_len=%u ssid_len=%u\n",
+		req.bssid, req.channel, req.auth_mode, req.psk_type,
+		req.psk_len, req.ssid_len);
+
 	ret = esp32_ctrl_cmd(wifi->edev, ESP32_CTRL_CMD_WIFI_CONNECT,
 			     &req, sizeof(req), NULL, 0, NULL, NULL);
 	if (ret < 0) {
+		pr_warn(ESP32_DRV_NAME ": wifi connect cmd failed: %d\n", ret);
 		spin_lock_irqsave(&wifi->state_lock, irqflags);
 		wifi->connecting = false;
 		spin_unlock_irqrestore(&wifi->state_lock, irqflags);
@@ -712,6 +722,9 @@ void esp32_wifi_handle_event(struct esp32_dev *edev, u8 op,
 		}
 
 		netif_carrier_on(wifi->ndev);
+		pr_info(ESP32_DRV_NAME ": wifi connected bssid=%pM ch=%u rssi=%d auth=%u was_connecting=%d\n",
+			ev->bssid, ev->channel, ev->rssi, ev->auth_mode,
+			was_connecting);
 		if (was_connecting) {
 			cfg80211_connect_bss(wifi->ndev, ev->bssid, bss,
 					     NULL, 0, NULL, 0,
@@ -743,6 +756,8 @@ void esp32_wifi_handle_event(struct esp32_dev *edev, u8 op,
 		spin_unlock_irqrestore(&wifi->state_lock, irqflags);
 
 		netif_carrier_off(wifi->ndev);
+		pr_info(ESP32_DRV_NAME ": wifi disconnected bssid=%pM reason=%u was_conn=%d was_ing=%d\n",
+			bssid_fallback, reason, was_connected, was_connecting);
 		if (was_connected)
 			cfg80211_disconnected(wifi->ndev, reason,
 					      NULL, 0, false, GFP_ATOMIC);
@@ -881,6 +896,8 @@ void esp32_wifi_destroy(struct esp32_dev *edev)
 
 	if (wifi->ndev) {
 		netif_carrier_off(wifi->ndev);
+		pr_info(ESP32_DRV_NAME ": wifi disconnected bssid=%pM reason=%u was_conn=%d was_ing=%d\n",
+			bssid_fallback, reason, was_connected, was_connecting);
 		if (was_connected)
 			cfg80211_disconnected(wifi->ndev,
 					      WLAN_REASON_DEAUTH_LEAVING,
