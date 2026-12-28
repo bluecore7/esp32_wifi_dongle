@@ -896,8 +896,6 @@ void esp32_wifi_destroy(struct esp32_dev *edev)
 
 	if (wifi->ndev) {
 		netif_carrier_off(wifi->ndev);
-		pr_info(ESP32_DRV_NAME ": wifi disconnected bssid=%pM reason=%u was_conn=%d was_ing=%d\n",
-			bssid_fallback, reason, was_connected, was_connecting);
 		if (was_connected)
 			cfg80211_disconnected(wifi->ndev,
 					      WLAN_REASON_DEAUTH_LEAVING,
