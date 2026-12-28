@@ -1,0 +1,17 @@
+[Unit]
+Description=ESP32 WiFi+Bluetooth USB Dongle on /dev/%i
+BindsTo=dev-%i.device
+After=dev-%i.device
+ConditionPathExists=/dev/%i
+
+[Service]
+Type=simple
+ExecStartPre=/sbin/modprobe esp32_dongle
+# Exit code 2 means the serial adapter is NOT an ESP32 dongle; don't spam restarts.
+ExecStart=/usr/local/sbin/esp32-attach --device /dev/%i --baud 921600 --probe --retries 4 --timeout 600
+SuccessExitStatus=2
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

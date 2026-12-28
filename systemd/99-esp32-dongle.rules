@@ -1,0 +1,17 @@
+# Automatically probe & attach ESP32 WiFi+BT dongle over common USB-UART bridges.
+# Uses --probe so unrelated CP2102/CH340/FT232 serial adapters are left untouched.
+
+# Silicon Labs CP2102 / CP2104 / CP210x (most Classic ESP32 DevKit boards)
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", TAG+="systemd", ENV{SYSTEMD_WANTS}+="esp32-dongle@%k.service"
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea70", TAG+="systemd", ENV{SYSTEMD_WANTS}+="esp32-dongle@%k.service"
+
+# WCH CH340 / CH341 / CH9102 (common ESP32 DevKit clones)
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", TAG+="systemd", ENV{SYSTEMD_WANTS}+="esp32-dongle@%k.service"
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", TAG+="systemd", ENV{SYSTEMD_WANTS}+="esp32-dongle@%k.service"
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="5523", TAG+="systemd", ENV{SYSTEMD_WANTS}+="esp32-dongle@%k.service"
+
+# FTDI FT232R
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", TAG+="systemd", ENV{SYSTEMD_WANTS}+="esp32-dongle@%k.service"
+
+# Espressif native USB Serial/JTAG & TinyUSB CDC (ESP32-S3 / C3 / C6)
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", TAG+="systemd", ENV{SYSTEMD_WANTS}+="esp32-dongle@%k.service"

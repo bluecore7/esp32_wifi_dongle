@@ -1,0 +1,14 @@
+# Example Netplan configuration for Ubuntu 26.04.1 LTS Server
+# Copy to: /etc/netplan/60-esp32-wifi.yaml
+# Restrict permissions: sudo chmod 600 /etc/netplan/60-esp32-wifi.yaml
+# Apply: sudo netplan apply
+network:
+  version: 2
+  renderer: networkd
+  wifis:
+    wlan0:
+      dhcp4: true
+      optional: true
+      access-points:
+        "YOUR_WIFI_SSID":
+          password: "YOUR_WIFI_PASSWORD"
