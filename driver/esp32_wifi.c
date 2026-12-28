@@ -260,10 +260,31 @@ static int esp32_ndo_open(struct net_device *ndev)
 static int esp32_ndo_stop(struct net_device *ndev)
 {
 	struct esp32_wifi *wifi = netdev_priv(ndev);
+	unsigned long irqflags;
+	bool was_connected, was_connecting;
+	u8 prev_bssid[ETH_ALEN];
 
 	netif_stop_queue(ndev);
 	netif_carrier_off(ndev);
 	esp32_complete_scan(wifi, true);
+
+	spin_lock_irqsave(&wifi->state_lock, irqflags);
+	was_connected = wifi->connected;
+	was_connecting = wifi->connecting;
+	memcpy(prev_bssid, wifi->bssid, ETH_ALEN);
+	wifi->connected = false;
+	wifi->connecting = false;
+	eth_zero_addr(wifi->bssid);
+	spin_unlock_irqrestore(&wifi->state_lock, irqflags);
+
+	if (was_connected)
+		cfg80211_disconnected(ndev, WLAN_REASON_DEAUTH_LEAVING,
+				      NULL, 0, true, GFP_KERNEL);
+	else if (was_connecting)
+		cfg80211_connect_result(ndev, prev_bssid, NULL, 0, NULL, 0,
+					WLAN_STATUS_UNSPECIFIED_FAILURE,
+					GFP_KERNEL);
+
 	if (wifi->edev && !atomic_read(&wifi->edev->closing))
 		(void)esp32_ctrl_notify(wifi->edev, ESP32_CTRL_CMD_WIFI_DISCONNECT,
 					NULL, 0);
@@ -642,26 +663,63 @@ void esp32_wifi_handle_event(struct esp32_dev *edev, u8 op,
 
 	case ESP32_CTRL_EVT_WIFI_CONNECTED: {
 		const struct esp32_wifi_connected_evt *ev;
+		struct ieee80211_channel *chan;
+		struct cfg80211_bss *bss = NULL;
+		bool was_connecting;
+		u8 ssid_copy[ESP32_MAX_SSID_LEN];
+		u8 ssid_len;
 
 		if (len < sizeof(*ev))
 			break;
 		ev = (const struct esp32_wifi_connected_evt *)data;
 
+		ssid_len = min_t(u8, ev->ssid_len, ESP32_MAX_SSID_LEN);
+		memcpy(ssid_copy, ev->ssid, ssid_len);
+
 		spin_lock_irqsave(&wifi->state_lock, irqflags);
+		was_connecting = wifi->connecting;
 		wifi->connected = true;
 		wifi->connecting = false;
 		memcpy(wifi->bssid, ev->bssid, ETH_ALEN);
 		wifi->channel = ev->channel;
 		wifi->rssi = ev->rssi;
 		wifi->auth_mode = ev->auth_mode;
-		wifi->ssid_len = min_t(u8, ev->ssid_len, ESP32_MAX_SSID_LEN);
-		memcpy(wifi->ssid, ev->ssid, wifi->ssid_len);
+		wifi->ssid_len = ssid_len;
+		memcpy(wifi->ssid, ssid_copy, ssid_len);
 		spin_unlock_irqrestore(&wifi->state_lock, irqflags);
 
+		/* Refresh BSS entry in cfg80211 cache to avoid WARN_ON(!bss) in sme.c */
+		chan = ieee80211_get_channel(wifi->wiphy,
+					     esp32_chan_to_freq(ev->channel));
+		if (chan) {
+			struct cfg80211_inform_bss bss_meta = { 0 };
+			u8 ies[128];
+			size_t ie_len;
+			u16 cap_info = WLAN_CAPABILITY_ESS;
+
+			if (ev->auth_mode != ESP32_AUTH_OPEN)
+				cap_info |= WLAN_CAPABILITY_PRIVACY;
+			ie_len = esp32_build_scan_ies(ies, sizeof(ies),
+						      ssid_copy, ssid_len,
+						      ev->channel, ev->auth_mode);
+			bss_meta.chan = chan;
+			bss_meta.signal = (s32)ev->rssi * 100;
+			bss_meta.boottime_ns = ktime_get_boottime_ns();
+			bss = cfg80211_inform_bss_data(wifi->wiphy, &bss_meta,
+						       CFG80211_BSS_FTYPE_BEACON,
+						       ev->bssid, 0, cap_info, 100,
+						       ies, ie_len, GFP_ATOMIC);
+		}
+
 		netif_carrier_on(wifi->ndev);
-		cfg80211_connect_result(wifi->ndev, ev->bssid,
-					NULL, 0, NULL, 0,
-					WLAN_STATUS_SUCCESS, GFP_ATOMIC);
+		if (was_connecting) {
+			cfg80211_connect_bss(wifi->ndev, ev->bssid, bss,
+					     NULL, 0, NULL, 0,
+					     WLAN_STATUS_SUCCESS, GFP_ATOMIC,
+					     NL80211_TIMEOUT_UNSPECIFIED);
+		} else if (bss) {
+			cfg80211_put_bss(wifi->wiphy, bss);
+		}
 		break;
 	}
 	case ESP32_CTRL_EVT_WIFI_DISCONN: {
@@ -801,6 +859,9 @@ int esp32_wifi_create(struct esp32_dev *edev)
 void esp32_wifi_destroy(struct esp32_dev *edev)
 {
 	struct esp32_wifi *wifi = edev->wifi;
+	unsigned long irqflags;
+	bool was_connected, was_connecting;
+	u8 prev_bssid[ETH_ALEN];
 
 	if (!wifi)
 		return;
@@ -809,8 +870,26 @@ void esp32_wifi_destroy(struct esp32_dev *edev)
 	cancel_work_sync(&wifi->scan_done_work);
 	esp32_complete_scan(wifi, true);
 
+	spin_lock_irqsave(&wifi->state_lock, irqflags);
+	was_connected = wifi->connected;
+	was_connecting = wifi->connecting;
+	memcpy(prev_bssid, wifi->bssid, ETH_ALEN);
+	wifi->connected = false;
+	wifi->connecting = false;
+	eth_zero_addr(wifi->bssid);
+	spin_unlock_irqrestore(&wifi->state_lock, irqflags);
+
 	if (wifi->ndev) {
 		netif_carrier_off(wifi->ndev);
+		if (was_connected)
+			cfg80211_disconnected(wifi->ndev,
+					      WLAN_REASON_DEAUTH_LEAVING,
+					      NULL, 0, true, GFP_KERNEL);
+		else if (was_connecting)
+			cfg80211_connect_result(wifi->ndev, prev_bssid,
+						NULL, 0, NULL, 0,
+						WLAN_STATUS_UNSPECIFIED_FAILURE,
+						GFP_KERNEL);
 		unregister_netdev(wifi->ndev);
 	}
 	if (wifi->wiphy) {
